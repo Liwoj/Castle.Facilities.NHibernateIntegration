@@ -1,6 +1,18 @@
 $transactionIds = 'Castle.Facilities.AutoTx','Castle.Services.Transaction'
 
-function Copy-TransactionsPackages($Pin, $Feed, $LocalPath) {
+function Get-TransactionsTagCommit($Pin) {
+    $tag = "refs/tags/v$Pin"
+    $refs = @{}
+    $lines = git ls-remote --exit-code --tags https://github.com/Liwoj/Castle.Transactions.git $tag "$tag^{}"
+    foreach ($line in $lines) {
+        $sha, $name = $line -split "`t"
+        $refs[$name] = $sha
+    }
+    # Annotated tags have a separate, peeled commit. Lightweight tags point directly to it.
+    return $refs["$tag^{}"] ?? $refs[$tag]
+}
+
+function Copy-TransactionsPackages($Pin, $Feed, $LocalPath, $ManifestSha256) {
     if ($Pin -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid TransactionsVersion.' }
     $url = "https://github.com/Liwoj/Castle.Transactions/releases/download/v$Pin"
     $names = foreach ($id in $transactionIds) { "$id.$Pin.nupkg" }
@@ -12,6 +24,9 @@ function Copy-TransactionsPackages($Pin, $Feed, $LocalPath) {
         }
     }
 
+    if (!$LocalPath -and (Get-FileHash "$Feed/SHA256SUMS" -Algorithm SHA256).Hash -ne $ManifestSha256) {
+        throw "SHA256SUMS does not match the pinned digest for Castle.Transactions v$Pin."
+    }
     $manifest = Get-Content "$Feed/SHA256SUMS"
     $commit = $null
     foreach ($id in $transactionIds) {
@@ -22,9 +37,8 @@ function Copy-TransactionsPackages($Pin, $Feed, $LocalPath) {
         if ($commit -and $revision -cne $commit) { throw 'Transactions commits differ.' }
         $commit = $revision
     }
-    if (!$LocalPath) {
-        $tag = Invoke-RestMethod "https://api.github.com/repos/Liwoj/Castle.Transactions/commits/refs/tags/v$Pin"
-        if ($tag.sha -cne $commit) { throw "Transactions packages do not match tag v$Pin." }
+    if (!$LocalPath -and (Get-TransactionsTagCommit $Pin) -cne $commit) {
+        throw "Transactions packages do not match tag v$Pin."
     }
     Write-Host "Verified Castle.Transactions $Pin ($commit)"
 }

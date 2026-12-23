@@ -52,11 +52,11 @@ try {
     }
     $solution = "$repository.sln"
     $properties = @("-p:BuildVersion=$Version", "-p:RepositoryCommit=$Revision", "-p:SourceRevisionId=$Revision")
-    $pin = ([xml](Get-Content Directory.Packages.props -Raw)).Project.PropertyGroup.TransactionsVersion
+    $pins = ([xml](Get-Content Directory.Packages.props -Raw)).Project.PropertyGroup
     $feed = (New-Item -ItemType Directory -Path "$work/artifacts/transactions").FullName
-    Copy-TransactionsPackages $pin $feed $TransactionsPath
+    Copy-TransactionsPackages $pins.TransactionsVersion $feed $TransactionsPath $pins.TransactionsManifestSha256
     dotnet restore $solution --configfile "$work/nuget.config" --packages "$work/packages" @properties
-    Test-TransactionsRestore $pin $feed $work
+    Test-TransactionsRestore $pins.TransactionsVersion $feed $work
 
     $name = 'Castle' + [guid]::NewGuid().ToString('N')
     $localDb = (Get-Command SqlLocalDB.exe -ErrorAction SilentlyContinue).Source

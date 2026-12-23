@@ -20,9 +20,11 @@ On .NET 10, the default disk cache of `PersistentConfigurationBuilder` requires 
 
 ## Transactions dependency
 
-[Directory.Packages.props](Directory.Packages.props) pins both packages to the same exact `TransactionsVersion`. The build downloads them and `SHA256SUMS` from the matching [Castle.Transactions release](https://github.com/Liwoj/Castle.Transactions/releases). It checks the hashes, package identities, source commit, restore source and resolved contents. There is no public feed fallback for this pair.
+[Directory.Packages.props](Directory.Packages.props) pins both packages to the same exact `TransactionsVersion` and records the SHA-256 digest of the release's `SHA256SUMS` file in `TransactionsManifestSha256`. Update both values together after verifying a new [Castle.Transactions release](https://github.com/Liwoj/Castle.Transactions/releases).
 
-To test both repositories together before a release, run these commands from their common parent with a fresh output directory. Match the version to the pin.
+The build checks the downloaded manifest against that digest, verifies both packages and compares their source commit with the release tag via `git ls-remote`. This works without a GitHub API token. It also checks the restore source and resolved contents. There is no public feed fallback for this pair.
+
+To test both repositories together before a release, run these commands from their common parent with a fresh output directory. Match the version to the pin. The explicit `-TransactionsPath` option checks the local packages against their own manifest and skips the published manifest digest and remote tag checks.
 
 ```powershell
 pwsh ./Castle.Transactions/build.ps1 -Version 5.4.3 -OutputDirectory ./tx-candidate

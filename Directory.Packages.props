@@ -5,6 +5,7 @@
   -->
   <PropertyGroup>
     <TransactionsVersion>5.4.3</TransactionsVersion>
+    <TransactionsManifestSha256>01123631f902c6f9d556ae93f8bcb4971effc0d7fd849e9d6bb68ccc8a6a711c</TransactionsManifestSha256>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageFloatingVersionsEnabled>true</CentralPackageFloatingVersionsEnabled>
   </PropertyGroup>
