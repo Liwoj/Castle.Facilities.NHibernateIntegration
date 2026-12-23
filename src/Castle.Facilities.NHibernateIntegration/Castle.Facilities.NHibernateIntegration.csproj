@@ -1,10 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net48</TargetFrameworks>
-  </PropertyGroup>
-
-  <PropertyGroup>
     <AssemblyName>Castle.Facilities.NHibernateIntegration</AssemblyName>
     <RootNamespace>Castle.Facilities.NHibernateIntegration</RootNamespace>
 
@@ -13,12 +9,9 @@
 
     <PackageId>Castle.Facilities.NHibernateIntegration</PackageId>
     <PackageTags>castle, nhibernate, nhibernateintegration</PackageTags>
-    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
   </PropertyGroup>
-  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0' OR '$(TargetFramework)' == 'net7.0' OR '$(TargetFramework)' == 'net6.0'">
+  <ItemGroup Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net10.0'))">
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Castle.LoggingFacility" />

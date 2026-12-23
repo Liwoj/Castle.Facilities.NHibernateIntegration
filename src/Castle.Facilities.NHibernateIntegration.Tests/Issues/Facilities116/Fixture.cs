@@ -38,15 +38,22 @@ namespace Castle.Facilities.NHibernateIntegration.Tests.Issues.Facilities116
     {
         private const string FilePath = "myconfig.dat";
 
-        private readonly Func<IObjectPersister<Configuration>> _objectPersister =
-            ObjectPersisterFactory.Create<Configuration>;
-
         private IConfiguration _facilityConfiguration = null!;
         private IConfigurationBuilder _configurationBuilder = null!;
 
         protected override string ConfigurationFile =>
             "EmptyConfiguration.xml";
 
+#if NET9_0_OR_GREATER
+        [Test]
+        public void DefaultConfigurationPersistenceRequiresBinaryFormatter()
+        {
+            CleanUpFiles();
+
+            Assert.Throws<PlatformNotSupportedException>(() =>
+                _configurationBuilder.GetConfiguration(_facilityConfiguration));
+        }
+#else
         [Test]
         public void CanCreateSerializedFileInTheDisk()
         {
@@ -57,7 +64,7 @@ namespace Castle.Facilities.NHibernateIntegration.Tests.Issues.Facilities116
             _configurationBuilder.GetConfiguration(_facilityConfiguration);
             Assert.That(File.Exists(FilePath), Is.True);
 
-            var persister = _objectPersister();
+            var persister = ObjectPersisterFactory.Create<Configuration>();
             var configuration = persister.Read(FilePath);
 
             Assert.That(configuration, Is.Not.Null);
@@ -118,6 +125,7 @@ namespace Castle.Facilities.NHibernateIntegration.Tests.Issues.Facilities116
 
             configuration.BuildSessionFactory();
         }
+#endif
 
         protected override void OnSetUp()
         {

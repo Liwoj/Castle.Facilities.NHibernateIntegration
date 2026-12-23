@@ -4,14 +4,15 @@
     https://devblogs.microsoft.com/nuget/introducing-central-package-management/
   -->
   <PropertyGroup>
+    <TransactionsVersion>5.4.3</TransactionsVersion>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageFloatingVersionsEnabled>true</CentralPackageFloatingVersionsEnabled>
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="Castle.Core" Version="[5.1.1]" />
-    <PackageVersion Include="Castle.Facilities.AutoTx" Version="5.4.2" />
+    <PackageVersion Include="Castle.Facilities.AutoTx" Version="[$(TransactionsVersion)]" />
     <PackageVersion Include="Castle.LoggingFacility" Version="6.0.0" />
-    <PackageVersion Include="Castle.Services.Transaction" Version="5.4.2" />
+    <PackageVersion Include="Castle.Services.Transaction" Version="[$(TransactionsVersion)]" />
     <PackageVersion Include="Castle.Windsor" Version="[6.0.0]" />
     <PackageVersion Include="CSharpIsNullAnalyzer" Version="0.1.593" />
     <PackageVersion Include="DotNetZip" Version="1.16.0" />
