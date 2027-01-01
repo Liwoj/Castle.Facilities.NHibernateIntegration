@@ -11,6 +11,61 @@ namespace Castle.Facilities.NHibernateIntegration.Tests
         protected override string ConfigurationFile => "Internal/TwoDatabaseConfiguration.xml";
 
         [Test]
+        public async Task StatelessSessionFirstOpenedInAsyncChildBelongsToRoot()
+        {
+            Container.Register(Component.For<TransactionalWriter>());
+            var writer = Container.Resolve<TransactionalWriter>();
+            var sessions = Container.Resolve<ISessionManager>();
+            NHibernate.ITransaction? first = null;
+            await writer.RunAsync(async () =>
+            {
+                await writer.RunAsync(async () =>
+                {
+                    await Task.Yield();
+                    using var child = sessions.OpenStatelessSession();
+                    first = child.GetCurrentTransaction();
+                });
+
+                using var parent = sessions.OpenStatelessSession();
+                Assert.That(first, Is.Not.Null);
+                Assert.That(parent.GetCurrentTransaction(), Is.SameAs(first));
+            });
+            Assert.That(first!.IsActive, Is.False);
+        }
+
+        [Test]
+        public async Task IndependentCallsAfterStatelessSessionClosedDoNotShareBindings()
+        {
+            Container.Register(Component.For<TransactionalWriter>());
+            var writer = Container.Resolve<TransactionalWriter>();
+            var sessions = Container.Resolve<ISessionManager>();
+            sessions.OpenStatelessSession().Dispose();
+            var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            NHibernate.ITransaction? first = null;
+            var pending = writer.RunAsync(async () =>
+            {
+                using var session = sessions.OpenStatelessSession();
+                first = session.GetCurrentTransaction();
+                await gate.Task;
+            });
+            try
+            {
+                await writer.RunAsync(() =>
+                {
+                    using var other = sessions.OpenStatelessSession();
+                    Assert.That(first, Is.Not.Null);
+                    Assert.That(other.GetCurrentTransaction(), Is.Not.SameAs(first));
+                    return Task.CompletedTask;
+                });
+            }
+            finally
+            {
+                gate.SetResult(true);
+                await pending;
+            }
+        }
+
+        [Test]
         public async Task FirstResolutionInsideRequiredChildPreservesBothAliases()
         {
             Container.Register(Component.For<TransactionalWriter>());

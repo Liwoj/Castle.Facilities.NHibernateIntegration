@@ -67,13 +67,14 @@ namespace Castle.Facilities.NHibernateIntegration.Tests
             ISession? session = null;
             ISession? resumed = null;
             var failure = new InvalidOperationException();
+            var token = new CancellationToken(true);
             async Task<int> Work()
             {
                 session = store.FindCompatibleSession(Constants.DefaultAlias);
                 await gate.Task.ConfigureAwait(false);
                 resumed = store.FindCompatibleSession(Constants.DefaultAlias);
                 if (outcome == Outcome.Fault) throw failure;
-                if (outcome == Outcome.Cancellation) throw new OperationCanceledException();
+                if (outcome == Outcome.Cancellation) token.ThrowIfCancellationRequested();
                 return 42;
             }
 
@@ -92,9 +93,10 @@ namespace Castle.Facilities.NHibernateIntegration.Tests
             {
                 Assert.That(ex, Is.SameAs(failure));
             }
-            catch (OperationCanceledException) when (outcome == Outcome.Cancellation)
+            catch (OperationCanceledException ex) when (outcome == Outcome.Cancellation)
             {
                 Assert.That(result.IsCanceled, Is.True);
+                Assert.That(ex.CancellationToken, Is.EqualTo(token));
             }
 
             Assert.That(open, Is.True);
@@ -147,6 +149,7 @@ namespace Castle.Facilities.NHibernateIntegration.Tests
             using var request = sessions.OpenSession();
             var gate = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
             var failure = new InvalidOperationException();
+            var token = new CancellationToken(true);
             async Task<int> Work()
             {
                 using var session = sessions.OpenSession();
@@ -154,7 +157,7 @@ namespace Castle.Facilities.NHibernateIntegration.Tests
                 if (delayed) await gate.Task.ConfigureAwait(false);
                 writer.Insert(sessions);
                 if (outcome == Outcome.Fault) throw failure;
-                if (outcome == Outcome.Cancellation) throw new OperationCanceledException();
+                if (outcome == Outcome.Cancellation) token.ThrowIfCancellationRequested();
                 return 42;
             }
 
@@ -175,9 +178,10 @@ namespace Castle.Facilities.NHibernateIntegration.Tests
             {
                 Assert.That(ex, Is.SameAs(failure));
             }
-            catch (OperationCanceledException) when (outcome == Outcome.Cancellation)
+            catch (OperationCanceledException ex) when (outcome == Outcome.Cancellation)
             {
                 Assert.That(result.IsCanceled, Is.True);
+                Assert.That(ex.CancellationToken, Is.EqualTo(token));
             }
 
             if (delayed) Assert.That(visible, Is.Zero);
