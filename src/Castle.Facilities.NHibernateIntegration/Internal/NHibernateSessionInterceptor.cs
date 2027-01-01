@@ -74,16 +74,45 @@ namespace Castle.Facilities.NHibernateIntegration.Internal
                 return;
             }
 
-            var session = _sessionManager.OpenSession();
-
-            try
+            var returnType = invocation.GetConcreteMethod().ReturnType;
+            if (returnType == typeof(Task))
             {
+                invocation.ReturnValue = InterceptAsync<Task>(invocation).Unwrap();
+            }
+            else if (returnType.IsGenericType && returnType.GetGenericTypeDefinition() == typeof(Task<>))
+            {
+                invocation.ReturnValue = AsyncMethod.MakeGenericMethod(returnType.GetGenericArguments())
+                                                    .Invoke(this, new object[] { invocation });
+            }
+            else
+            {
+                using var session = _sessionManager.OpenSession();
                 invocation.Proceed();
             }
-            finally
+        }
+
+        private static readonly MethodInfo AsyncMethod = typeof(NHibernateSessionInterceptor)
+            .GetMethod(nameof(InterceptGenericAsync), BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+        private Task<T> InterceptGenericAsync<T>(IInvocation invocation) =>
+            InterceptAsync<Task<T>>(invocation).Unwrap();
+
+        private async Task<TTask> InterceptAsync<TTask>(IInvocation invocation) where TTask : Task
+        {
+            using var session = _sessionManager.OpenSession();
+            invocation.Proceed();
+            var task = (TTask) invocation.ReturnValue;
+            try
             {
-                session.Dispose();
+                await task.ConfigureAwait(false);
             }
+            catch when (task.IsFaulted || task.IsCanceled)
+            {
+                // Unwrap forwards the original task after disposal, preserving all
+                // faults and distinguishing cancellation from a faulted cancellation exception.
+            }
+
+            return task;
         }
 
         /// <summary>

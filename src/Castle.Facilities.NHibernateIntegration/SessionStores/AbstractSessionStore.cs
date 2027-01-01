@@ -35,10 +35,7 @@ namespace Castle.Facilities.NHibernateIntegration.SessionStores
         /// <returns></returns>
         public bool IsCurrentActivityEmptyFor(string? alias)
         {
-            var sessionStack = GetSessionStackFor(alias);
-            var statelessSessionStack = GetStatelessSessionStackFor(alias);
-
-            return sessionStack.Count == 0 && statelessSessionStack.Count == 0;
+            return FindCompatibleSession(alias) == null && FindCompatibleStatelessSession(alias) == null;
         }
 
         /// <summary>
@@ -49,14 +46,8 @@ namespace Castle.Facilities.NHibernateIntegration.SessionStores
         /// <returns></returns>
         public SessionDelegate? FindCompatibleSession(string? alias)
         {
-            var stack = GetSessionStackFor(alias);
-
-            if (stack.Count == 0)
-            {
-                return null;
-            }
-
-            return stack.Peek();
+            var stack = FindSessionStack(alias);
+            return stack == null || stack.Count == 0 ? null : stack.Peek();
         }
 
         /// <summary>
@@ -113,6 +104,13 @@ namespace Castle.Facilities.NHibernateIntegration.SessionStores
         /// <returns></returns>
         protected abstract Stack<SessionDelegate> GetSessionStackFor(string? alias);
 
+        // A read must not publish an empty collection into an execution context.
+        private protected virtual Stack<SessionDelegate>? FindSessionStack(string? alias) =>
+            GetSessionStackFor(alias);
+
+        private protected virtual Stack<StatelessSessionDelegate>? FindStatelessSessionStack(string? alias) =>
+            GetStatelessSessionStackFor(alias);
+
         /// <summary>
         /// Find a previously stored <see cref="StatelessSessionDelegate" /> for the given alias if available.
         /// Otherwise, null.
@@ -121,14 +119,8 @@ namespace Castle.Facilities.NHibernateIntegration.SessionStores
         /// <returns></returns>
         public StatelessSessionDelegate? FindCompatibleStatelessSession(string? alias)
         {
-            var stack = GetStatelessSessionStackFor(alias);
-
-            if (stack.Count == 0)
-            {
-                return null;
-            }
-
-            return stack.Peek();
+            var stack = FindStatelessSessionStack(alias);
+            return stack == null || stack.Count == 0 ? null : stack.Peek();
         }
 
         /// <summary>

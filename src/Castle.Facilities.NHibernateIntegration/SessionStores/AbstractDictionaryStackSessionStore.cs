@@ -44,6 +44,26 @@ namespace Castle.Facilities.NHibernateIntegration.SessionStores
         /// </summary>
         protected string StatelessSessionSlotKey { get; }
 
+        private protected override Stack<SessionDelegate>? FindSessionStack(string? alias)
+        {
+            if (alias == null) throw new ArgumentNullException(nameof(alias));
+            lock (_lock)
+            {
+                var dictionary = GetSessionDictionary();
+                return dictionary != null && dictionary.TryGetValue(alias, out var stack) ? stack : null;
+            }
+        }
+
+        private protected override Stack<StatelessSessionDelegate>? FindStatelessSessionStack(string? alias)
+        {
+            if (alias == null) throw new ArgumentNullException(nameof(alias));
+            lock (_lock)
+            {
+                var dictionary = GetStatelessSessionDictionary();
+                return dictionary != null && dictionary.TryGetValue(alias, out var stack) ? stack : null;
+            }
+        }
+
         /// <inheritdoc />
         protected override Stack<SessionDelegate> GetSessionStackFor(string? alias)
         {

@@ -21,6 +21,7 @@ namespace Castle.Facilities.NHibernateIntegration
     using System.Data;
 
     using Castle.Facilities.NHibernateIntegration.Internal;
+    using Castle.Facilities.NHibernateIntegration.SessionStores;
     using Castle.Facilities.NHibernateIntegration.Util;
     using Castle.MicroKernel;
     using Castle.MicroKernel.Facilities;
@@ -65,6 +66,9 @@ namespace Castle.Facilities.NHibernateIntegration
             _kernel = kernel;
             _sessionStore = sessionStore;
             _sessionFactoryResolver = sessionFactoryResolver;
+
+            if (sessionStore is AsyncLocalSessionStore asyncStore)
+                asyncStore.CurrentOwner = GetSessionOwner;
         }
 
         /// <summary>
@@ -94,7 +98,7 @@ namespace Castle.Facilities.NHibernateIntegration
                 throw new ArgumentNullException(nameof(alias));
             }
 
-            var transaction = GetCurrentTransaction();
+            var transaction = GetSessionOwner();
 
             var wrappedSession = _sessionStore.FindCompatibleSession(alias);
             if (wrappedSession == null)
@@ -135,7 +139,7 @@ namespace Castle.Facilities.NHibernateIntegration
                 throw new ArgumentNullException(nameof(alias));
             }
 
-            var transaction = GetCurrentTransaction();
+            var transaction = GetSessionOwner();
 
             var wrappedSession = _sessionStore.FindCompatibleStatelessSession(alias);
             if (wrappedSession == null)
@@ -306,10 +310,11 @@ namespace Castle.Facilities.NHibernateIntegration
             };
         }
 
-        private ITransaction? GetCurrentTransaction()
+        // A Required child forwards enlistment to the root, but has its own Context.
+        private ITransaction? GetSessionOwner()
         {
-            var transactionManager = _kernel.Resolve<ITransactionManager>();
-            return transactionManager.CurrentTransaction;
+            var current = _kernel.Resolve<ITransactionManager>().CurrentTransaction;
+            return current is ChildTransaction child ? child.RootTransaction : current;
         }
 
         private SessionDelegate WrapSession(bool hasTransaction, ISession session)

@@ -16,8 +16,11 @@
 
 namespace Castle.Facilities.NHibernateIntegration.SessionStores
 {
+    using System;
     using System.Collections.Generic;
     using System.Threading;
+
+    using Castle.Services.Transaction;
 
     /// <summary>
     /// An implementation of <see cref="ISessionStore" />
@@ -28,14 +31,54 @@ namespace Castle.Facilities.NHibernateIntegration.SessionStores
         private readonly AsyncLocal<IDictionary<string, Stack<SessionDelegate>>> _sessionAsyncLocal = new();
         private readonly AsyncLocal<IDictionary<string, Stack<StatelessSessionDelegate>>> _statelessSessionAsyncLocal = new();
 
+        // Use the same live owner lookup as DefaultSessionManager. The host can
+        // select another transaction manager after the store has been resolved.
+        internal Func<ITransaction?>? CurrentOwner { private get; set; }
+
+        // Maps published by this store are never updated in place. Resolve the
+        // owner outside the lock used by stores with mutable dictionaries.
+        private protected override Stack<SessionDelegate>? FindSessionStack(string? alias)
+        {
+            if (alias == null) throw new ArgumentNullException(nameof(alias));
+            var current = GetSessionDictionary();
+            return current != null && current.TryGetValue(alias, out var stack) ? stack : null;
+        }
+
         protected override IDictionary<string, Stack<SessionDelegate>> GetSessionDictionary()
         {
+            var owner = CurrentOwner?.Invoke();
+            if (owner != null && owner.Context.TryGetValue(SessionSlotKey, out var sessions))
+                return (IDictionary<string, Stack<SessionDelegate>>)sessions;
+
             return _sessionAsyncLocal.Value!;
         }
 
         protected override void StoreSessionDictionary(IDictionary<string, Stack<SessionDelegate>> dictionary)
         {
-            _sessionAsyncLocal.Value = dictionary;
+            var owner = CurrentOwner?.Invoke();
+            if (owner != null) owner.Context[SessionSlotKey] = dictionary;
+            else _sessionAsyncLocal.Value = dictionary;
+        }
+
+        // Publish a new map for each new binding. Existing stacks refer to
+        // borrowed sessions and are invalidated when their owner closes them.
+        protected override Stack<SessionDelegate> GetSessionStackFor(string? alias)
+        {
+            if (alias == null) throw new ArgumentNullException(nameof(alias));
+
+            var current = GetSessionDictionary();
+            var next = new Dictionary<string, Stack<SessionDelegate>>();
+            if (current != null)
+            {
+                foreach (var item in current)
+                    if (item.Value.Count != 0) next.Add(item.Key, item.Value);
+            }
+
+            if (!next.TryGetValue(alias, out var stack))
+                next.Add(alias, stack = new Stack<SessionDelegate>());
+
+            StoreSessionDictionary(next);
+            return stack;
         }
 
         protected override IDictionary<string, Stack<StatelessSessionDelegate>> GetStatelessSessionDictionary()
